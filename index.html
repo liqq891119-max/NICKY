@@ -1,0 +1,998 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>敏捷思維．宗門大選</title>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Ma+Shan+Zheng:wght@400&family=Noto+Serif+TC:wght@300;500;700&display=swap');
+
+        :root {
+            --void-bg: #02040a;
+            --gold-primary: #ffd700;
+            --gold-dim: #b8860b;
+            --cyan-glow: #00f3ff;
+            --ink-black: rgba(10, 10, 15, 0.9);
+            --scroll-paper: rgba(245, 240, 230, 0.08);
+        }
+
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+
+        body {
+            background-color: var(--void-bg);
+            color: #e0e0e0;
+            font-family: 'Noto Serif TC', serif;
+            overflow: hidden; /* 隱藏捲軸，內容在容器內捲動 */
+            height: 100vh;
+            width: 100vw;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+
+        /* Canvas 背景層 */
+        #spiritCanvas {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 0;
+        }
+
+        /* 主容器：天書卷軸 */
+        .scroll-container {
+            position: relative;
+            z-index: 10;
+            width: 90%;
+            max-width: 650px;
+            height: 85vh;
+            background: var(--scroll-paper);
+            backdrop-filter: blur(8px);
+            border: 1px solid rgba(255, 215, 0, 0.3);
+            border-radius: 4px;
+            box-shadow: 
+                0 0 50px rgba(0, 243, 255, 0.15),
+                inset 0 0 30px rgba(0, 0, 0, 0.8);
+            
+            /* 卷軸上下木軸裝飾 */
+            border-top: 8px solid var(--gold-dim);
+            border-bottom: 8px solid var(--gold-dim);
+            
+            animation: float 6s ease-in-out infinite;
+            display: flex;
+            flex-direction: column;
+        }
+
+        /* 卷軸內容區 (可捲動) */
+        .scroll-content {
+            flex: 1;
+            overflow-y: auto;
+            padding: 40px;
+            scrollbar-width: thin;
+            scrollbar-color: var(--gold-dim) transparent;
+        }
+
+        /* 自訂捲軸樣式 */
+        .scroll-content::-webkit-scrollbar { width: 6px; }
+        .scroll-content::-webkit-scrollbar-track { background: transparent; }
+        .scroll-content::-webkit-scrollbar-thumb { background: var(--gold-dim); border-radius: 3px; }
+
+        /* ------------------ 新增：分頁導航 ------------------ */
+        .nav-tabs {
+            display: flex;
+            justify-content: center;
+            margin-bottom: 20px;
+            padding-bottom: 10px;
+            border-bottom: 1px solid rgba(255, 215, 0, 0.3);
+        }
+        .tab-btn {
+            padding: 10px 20px;
+            background: transparent;
+            border: none;
+            color: #ccc;
+            font-size: 1rem;
+            cursor: pointer;
+            border-bottom: 3px solid transparent;
+            transition: all 0.3s;
+            font-family: 'Noto Serif TC', serif;
+            letter-spacing: 1px;
+            white-space: nowrap;
+        }
+        .tab-btn:hover {
+            color: var(--gold-primary);
+        }
+        .tab-btn.active {
+            color: var(--cyan-glow);
+            border-bottom: 3px solid var(--cyan-glow);
+            font-weight: bold;
+        }
+
+        /* View Control */
+        .view {
+            display: none;
+        }
+        .active-view {
+            display: block;
+        }
+        /* ---------------------------------------------------- */
+
+
+        /* 標題區 */
+        .header-section {
+            text-align: center;
+            margin-bottom: 40px;
+            position: relative;
+        }
+
+        .sect-mark {
+            font-family: 'Ma Shan Zheng', cursive;
+            font-size: 3rem;
+            color: transparent;
+            background: linear-gradient(180deg, #fff, var(--gold-primary));
+            -webkit-background-clip: text;
+            text-shadow: 0 0 20px rgba(255, 215, 0, 0.5);
+            margin-bottom: 10px;
+        }
+
+        .sub-title {
+            font-size: 0.9rem;
+            color: var(--cyan-glow);
+            letter-spacing: 2px;
+            text-transform: uppercase;
+            opacity: 0.8;
+        }
+
+        /* 裝飾線 */
+        .divider {
+            height: 1px;
+            background: linear-gradient(90deg, transparent, var(--gold-primary), transparent);
+            margin: 20px 0;
+            opacity: 0.5;
+        }
+
+        /* 內文 */
+        .intro-text {
+            line-height: 1.8;
+            color: #ccc;
+            text-align: justify;
+            margin-bottom: 30px;
+            font-weight: 300;
+            text-shadow: 0 2px 4px rgba(0,0,0,0.5);
+        }
+
+        .highlight { color: var(--gold-primary); font-weight: bold; }
+
+        /* 資訊方塊 */
+        .info-grid {
+            background: rgba(0, 0, 0, 0.3);
+            border: 1px solid rgba(0, 243, 255, 0.2);
+            padding: 20px;
+            display: grid;
+            gap: 15px;
+            margin-bottom: 30px;
+            position: relative;
+            overflow: hidden;
+        }
+
+        /* 角落符文裝飾 */
+        .info-grid::before {
+            content: "⚡";
+            position: absolute;
+            top: -5px; right: 5px;
+            color: var(--cyan-glow);
+            font-size: 20px;
+            opacity: 0.5;
+        }
+
+        .info-item { display: flex; align-items: baseline; }
+        .info-label { 
+            color: var(--gold-primary); 
+            width: 70px; 
+            flex-shrink: 0; 
+            font-weight: bold;
+            text-shadow: 0 0 5px rgba(255,215,0,0.3);
+        }
+
+        /* 交通指引區塊 */
+        .travel-guide {
+            background: rgba(184, 134, 11, 0.1);
+            border-left: 3px solid var(--gold-primary);
+            padding: 15px 20px;
+            margin-bottom: 40px;
+            font-size: 0.9rem;
+            color: #ccc;
+        }
+        .travel-title {
+            color: var(--cyan-glow);
+            font-weight: bold;
+            margin-bottom: 10px;
+            display: block;
+            font-size: 1rem;
+        }
+        .travel-list {
+            list-style: none;
+            padding-left: 0;
+            margin-bottom: 20px;
+        }
+        .travel-list li {
+            margin-bottom: 8px;
+            padding-left: 15px;
+            position: relative;
+        }
+        .travel-list li::before {
+            content: "➤";
+            position: absolute;
+            left: 0;
+            color: var(--gold-dim);
+            font-size: 0.8rem;
+        }
+
+        /* 地圖容器 */
+        .map-box {
+            border: 1px solid var(--gold-dim);
+            padding: 4px;
+            background: rgba(0, 0, 0, 0.5);
+            margin-top: 15px;
+            box-shadow: 0 0 10px rgba(0,0,0,0.5);
+        }
+        .map-caption {
+            text-align: center;
+            color: var(--gold-primary);
+            font-size: 0.85rem;
+            padding: 5px 0;
+            letter-spacing: 2px;
+            font-family: 'Ma Shan Zheng', cursive;
+        }
+        .map-frame {
+            width: 100%;
+            height: 250px;
+            border: none;
+            /* 夜視濾鏡 */
+            filter: invert(90%) hue-rotate(180deg) contrast(1.1) saturate(0.8);
+            display: block;
+        }
+
+        /* 表單區 */
+        .form-section { position: relative; }
+
+        .form-group { margin-bottom: 25px; position: relative; }
+
+        label {
+            display: block;
+            color: var(--cyan-glow);
+            margin-bottom: 8px;
+            font-size: 0.95rem;
+            letter-spacing: 1px;
+        }
+
+        /* 輸入框 - 符咒風格 */
+        input[type="text"], input[type="email"], select, textarea {
+            width: 100%;
+            background: rgba(255, 255, 255, 0.03);
+            border: 1px solid #444;
+            border-left: 3px solid var(--gold-dim); /* 符頭 */
+            color: #fff;
+            padding: 12px 15px;
+            font-family: 'Noto Serif TC', serif;
+            font-size: 1rem;
+            transition: all 0.4s ease;
+        }
+
+        input:focus, select:focus, textarea:focus {
+            outline: none;
+            background: rgba(0, 243, 255, 0.05);
+            border-color: var(--cyan-glow);
+            box-shadow: 0 0 15px rgba(0, 243, 255, 0.2);
+            border-left-color: var(--cyan-glow);
+        }
+
+        /* 選項與單選 */
+        .radio-group { display: flex; gap: 20px; }
+        .radio-label {
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            color: #ccc;
+            transition: 0.3s;
+        }
+        .radio-label:hover { color: var(--gold-primary); }
+        
+        input[type="radio"] {
+            appearance: none;
+            width: 18px;
+            height: 18px;
+            border: 1px solid var(--gold-dim);
+            border-radius: 50%;
+            margin-right: 8px;
+            position: relative;
+            cursor: pointer;
+        }
+        input[type="radio"]:checked {
+            border-color: var(--cyan-glow);
+            box-shadow: 0 0 8px var(--cyan-glow);
+        }
+        input[type="radio"]:checked::after {
+            content: '';
+            position: absolute;
+            top: 50%; left: 50%;
+            transform: translate(-50%, -50%);
+            width: 8px; height: 8px;
+            background: var(--cyan-glow);
+            border-radius: 50%;
+        }
+
+        /* 按鈕 - 結丹突破 */
+        .btn-submit {
+            width: 100%;
+            padding: 16px;
+            background: transparent;
+            border: 1px solid var(--gold-primary);
+            color: var(--gold-primary);
+            font-size: 1.2rem;
+            font-family: 'Ma Shan Zheng', cursive; /* 書法字體 */
+            letter-spacing: 5px;
+            cursor: pointer;
+            position: relative;
+            overflow: hidden;
+            transition: all 0.5s;
+            margin-top: 20px;
+            text-shadow: 0 0 5px var(--gold-primary);
+        }
+
+        .btn-submit::before {
+            content: '';
+            position: absolute;
+            top: 0; left: -100%;
+            width: 100%; height: 100%;
+            background: linear-gradient(90deg, transparent, rgba(255, 215, 0, 0.2), transparent);
+            transition: 0.5s;
+        }
+
+        .btn-submit:hover {
+            background: rgba(255, 215, 0, 0.1);
+            box-shadow: 0 0 30px rgba(255, 215, 0, 0.4);
+            transform: translateY(-2px);
+        }
+
+        .btn-submit:hover::before { left: 100%; }
+        
+        /* 按鈕禁用/加載狀態 */
+        .btn-submit:disabled {
+            border-color: #666;
+            color: #666;
+            cursor: not-allowed;
+            box-shadow: none;
+        }
+
+        footer {
+            text-align: center;
+            font-size: 0.8rem;
+            color: #666;
+            margin-top: 40px;
+            border-top: 1px solid #333;
+            padding-top: 20px;
+        }
+
+        /* ------------------ 儀表板樣式 ------------------ */
+        .dashboard-grid {
+            display: grid;
+            grid-template-columns: 1fr;
+            gap: 20px; /* 減少間距以容納三欄 */
+            margin-top: 30px;
+        }
+        @media (min-width: 500px) {
+            .dashboard-grid {
+                /* 更改為 3 欄佈局以顯示更多統計資訊 */
+                grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+            }
+        }
+
+        .stat-card {
+            background: rgba(0, 0, 0, 0.4);
+            border: 1px solid var(--gold-dim);
+            padding: 15px; /* 減少 padding */
+            border-radius: 4px;
+            box-shadow: 0 0 10px rgba(0, 243, 255, 0.1);
+        }
+        .stat-title {
+            color: var(--gold-primary);
+            font-size: 1rem; /* 調整字體大小 */
+            margin-bottom: 10px;
+            border-bottom: 1px dashed rgba(255, 215, 0, 0.3);
+            padding-bottom: 5px;
+            text-align: center;
+            font-family: 'Ma Shan Zheng', cursive;
+        }
+        .stat-item {
+            display: flex;
+            justify-content: space-between;
+            padding: 6px 0; /* 調整 padding */
+            font-size: 0.9rem;
+            border-bottom: 1px dotted rgba(255, 255, 255, 0.1);
+        }
+        .stat-label { color: #ccc; }
+        .stat-count { color: var(--cyan-glow); font-weight: bold; }
+        .total-count {
+            text-align: center;
+            font-size: 2.5rem;
+            color: var(--gold-primary);
+            font-family: 'Ma Shan Zheng', cursive;
+            margin-bottom: 30px;
+            padding: 15px;
+            background: rgba(184, 134, 11, 0.15);
+            border: 2px solid var(--gold-primary);
+            box-shadow: 0 0 15px rgba(255, 215, 0, 0.5);
+        }
+        .total-count span { font-size: 1rem; display: block; color: #ccc; font-family: 'Noto Serif TC', serif; }
+        .loading-message {
+            text-align: center;
+            padding: 50px;
+            font-size: 1.2rem;
+            color: var(--cyan-glow);
+            grid-column: 1 / -1; /* 跨越所有列 */
+        }
+        /* ---------------------------------------------------- */
+
+        /* 響應式 */
+        @media (max-width: 600px) {
+            .scroll-container { width: 95%; height: 90vh; }
+            .sect-mark { font-size: 2.2rem; }
+            .scroll-content { padding: 20px; }
+            .nav-tabs { flex-direction: column; }
+            .tab-btn { width: 100%; border-bottom: none; border-top: 1px solid rgba(255, 215, 0, 0.1); }
+            .tab-btn.active { border-bottom: none; border-left: 3px solid var(--cyan-glow); }
+        }
+    </style>
+</head>
+<body>
+
+    <!-- 背景特效 Canvas -->
+    <canvas id="spiritCanvas"></canvas>
+
+    <!-- 卷軸主體 -->
+    <div class="scroll-container">
+        <div class="scroll-content">
+            
+            <!-- 頁首 -->
+            <div class="header-section">
+                <div class="sect-mark">敏捷思維．宗門傳道</div>
+                <div class="sub-title">Hello World 2025 開發者大會．心得寶典</div>
+            </div>
+
+            <div class="intro-text">
+                <p>
+                    <span class="highlight">【道法宗旨】</span><br>
+                    傳授「敏捷開發 (Agile)」之心法核心，探討其如何應用於教學部之日常行政與專案管理（如 QCC、OSCE 籌備），以提升團隊之靈氣流轉與應變修為。
+                </p>
+            </div>
+
+            <!-- 資訊陣列 (修正為標準時間用語) -->
+            <div class="info-grid">
+                <div class="info-item">
+                    <span class="info-label">日期：</span>
+                    <span>2025 年 11 月 30 日 (日)</span>
+                </div>
+                <div class="info-item">
+                    <span class="info-label">時間：</span>
+                    <span>14:00 - 17:00 (共 3 小時)</span>
+                </div>
+                <div class="info-item">
+                    <span class="info-label">地點：</span>
+                    <span>第五醫療大樓 5F 552 會議室<br><small style="color:#aaa;">(台南市永康區中華路901號-奇美醫院)</small></span>
+                </div>
+            </div>
+
+            <!-- 交通指引區塊 -->
+            <div class="travel-guide">
+                <span class="travel-title">【仙途指引 / 交通資訊】</span>
+                
+                <div style="margin-bottom: 15px;">
+                    <strong style="color: var(--gold-primary);">✦ 停放靈獸 (停車資訊)</strong>
+                    <ul class="travel-list">
+                        <li><span style="color: var(--cyan-glow);">P6 停車場 (推薦)</span>：位於第五醫療大樓旁，最接近會場。</li>
+                        <li>P1 停車場：位於急診大樓前。</li>
+                    </ul>
+                </div>
+
+                <div>
+                    <strong style="color: var(--gold-primary);">✦ 傳送陣法 (大眾運輸)</strong>
+                    <ul class="travel-list">
+                        <li><span style="color: var(--cyan-glow);">火車 (飛劍)</span>：搭乘至「大橋火車站」，步行約 10-15 分鐘可達。</li>
+                        <li><span style="color: var(--cyan-glow);">公車 (靈鳥)</span>：搭乘 5、15、70、紅10、橘12 路公車，於「奇美醫院」站下車。</li>
+                        <li><span style="color: var(--cyan-glow);">地圖 (乾坤輿圖)</span>：請參考下方地圖框架。</li>
+                    </ul>
+                </div>
+
+                <!-- 乾坤輿圖 (地圖) -->
+                <div class="map-box">
+                    <div class="map-caption">❖ 乾坤輿圖 (地圖指引) ❖</div>
+                    <iframe 
+                        class="map-frame"
+                        src="https://maps.google.com/maps?q=台南市永康區中華路901號&t=&z=15&ie=UTF8&iwloc=&output=embed"
+                        loading="lazy"
+                        referrerpolicy="no-referrer-when-downgrade">
+                    </iframe>
+                </div>
+            </div>
+
+            <div class="divider"></div>
+            
+            <!-- 分頁導航 -->
+            <div class="nav-tabs">
+                <button class="tab-btn active" data-view="form-view" id="formTabBtn">弟子名冊 (報名)</button>
+                <button class="tab-btn" data-view="dashboard-view" id="dashboardTabBtn">現況儀表板 (統計)</button>
+            </div>
+
+
+            <!-- ------------------ 1. 報名表單 VIEW ------------------ -->
+            <div id="form-view" class="view active-view">
+                <form class="form-section" id="signupForm">
+                    <div style="text-align: center; margin-bottom: 20px; color: var(--gold-primary); font-family: 'Ma Shan Zheng'; font-size: 1.5rem;">
+                        — 填寫寶卷 —
+                    </div>
+
+                    <div class="form-group">
+                        <label for="name">道號 / 姓名</label>
+                        <input type="text" id="name" name="name" required placeholder="請留下大名">
+                    </div>
+
+                    <div class="form-group">
+                        <label for="email">傳音符 / 電子郵件</label>
+                        <input type="email" id="email" name="email" required placeholder="example@sect.com">
+                    </div>
+
+                    <!-- 1. 修練職位 -->
+                    <div class="form-group">
+                        <label for="job_title">修練職位 (必填)</label>
+                        <select id="job_title" name="job_title" required style="color: #aaa;">
+                            <option value="" disabled selected>-- 請選擇您的修練道號 --</option>
+                            <option value="doctor" data-label="醫仙 (醫師)" style="color:black;">醫仙 (醫師)</option>
+                            <option value="nurse" data-label="護法 (護理師)" style="color:black;">護法 (護理師)</option>
+                            <option value="medic" data-label="輔修道士 (醫事人員)" style="color:black;">輔修道士 (醫事人員)</option>
+                            <option value="admin" data-label="宗門執事 (行政人員)" style="color:black;">宗門執事 (行政人員)</option>
+                            <option value="other" data-label="散修 (其他)" style="color:black;">散修 (其他)</option>
+                        </select>
+                    </div>
+
+                    <!-- 2. 代步法器 -->
+                    <div class="form-group">
+                        <label for="transport">代步法器 / 交通方式 (必填)</label>
+                        <select id="transport" name="transport" required style="color: #aaa;">
+                            <option value="" disabled selected>-- 請選擇交通方式 --</option>
+                            <option value="train" data-label="火車 (飛劍)" style="color:black;">火車 (飛劍)</option>
+                            <option value="bus" data-label="公車 (靈鳥)" style="color:black;">公車 (靈鳥)</option>
+                            <option value="car" data-label="私家車 (靈獸)" style="color:black;">私家車 (靈獸)</option>
+                            <option value="walk" data-label="步行 (遁術)" style="color:black;">步行 (遁術)</option>
+                            <option value="motorcycle" data-label="機車 (小型飛劍)" style="color:black;">機車 (小型飛劍)</option>
+                        </select>
+                    </div>
+
+                    <!-- 3. 靈食類型 -->
+                    <div class="form-group">
+                        <label for="food">靈食類型 / 餐食需求 (必填)</label>
+                        <select id="food" name="food" required style="color: #aaa;">
+                            <option value="" disabled selected>-- 請選擇餐食類型 --</option>
+                            <option value="general" data-label="普通靈食" style="color:black;">普通靈食</option>
+                            <option value="vegetarian" data-label="素食靈食" style="color:black;">素食靈食</option>
+                            <option value="vegan" data-label="純素靈食" style="color:black;">純素靈食</option>
+                            <option value="none" data-label="無需靈食" style="color:black;">無需靈食</option>
+                        </select>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="question">修煉困惑 / 會前提問</label>
+                        <textarea id="question" name="question" rows="4" placeholder="您目前在行政工作上遇到的困難？或最想了解關於「敏捷」的哪個部分？"></textarea>
+                    </div>
+
+                    <button type="button" id="submitBtn" class="btn-submit">立 誓 報 名</button>
+                </form>
+            </div>
+
+
+            <!-- ------------------ 2. 儀表板 VIEW ------------------ -->
+            <div id="dashboard-view" class="view">
+                <div style="text-align: center; margin-bottom: 20px; color: var(--cyan-glow); font-family: 'Ma Shan Zheng'; font-size: 1.5rem;">
+                    — 宗門現況 —
+                </div>
+
+                <!-- 總人數 -->
+                <div id="totalCount" class="total-count">
+                    載入中... <span>總參與人數 (已結丹)</span>
+                </div>
+
+                <div id="dashboardContainer" class="dashboard-grid">
+                    <div class="loading-message">
+                        <p>正在從天書寶卷中匯聚靈氣...</p>
+                        <p>請確認 Apps Script 已部署且 SCRIPT_URL 正確。</p>
+                    </div>
+                </div>
+            </div>
+
+
+            <footer>
+                主辦：教學部 ｜ 執事：盧英云 (分機57425)<br>
+                本名冊僅供傳道大會聯繫與靈食統計之用。
+            </footer>
+        </div>
+    </div>
+
+    <script>
+        // 使用 IIFE (立即執行函式) 避免重複宣告變數
+        (function() {
+            // ==========================================
+            // 設定您的 Google Apps Script 網址
+            // ==========================================
+            const SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbxG5Hg-RDVR34j8N_IxENskn5Lgd-cRlZD-UjYzDOpzwY-v6hVvxn4r-G-kyhclaYZl/exec'; 
+
+            // ==========================================
+            // Canvas 特效腳本：虛空符文陣 (保持不變)
+            // ==========================================
+            const canvas = document.getElementById('spiritCanvas');
+            const ctx = canvas.getContext('2d');
+
+            let w, h;
+            let runes = []; 
+            let rotation = 0;
+
+            function resize() {
+                w = canvas.width = window.innerWidth;
+                h = canvas.height = window.innerHeight;
+            }
+            window.addEventListener('resize', resize);
+            resize();
+
+            const chars = '乾坤震巽坎離艮兌甲乙丙丁戊己庚辛壬癸';
+
+            class Rune {
+                constructor() { this.reset(); }
+                reset() {
+                    this.x = Math.random() * w;
+                    this.y = Math.random() * h;
+                    this.size = Math.random() * 15 + 10;
+                    this.char = chars[Math.floor(Math.random() * chars.length)];
+                    this.speed = Math.random() * 0.5 + 0.1;
+                    this.opacity = Math.random() * 0.5;
+                    this.dir = Math.random() > 0.5 ? 1 : -1;
+                }
+                update() {
+                    this.y -= this.speed;
+                    this.opacity -= 0.002;
+                    if(this.y < -50 || this.opacity <= 0) {
+                        this.y = h + 20;
+                        this.opacity = Math.random() * 0.5;
+                    }
+                }
+                draw() {
+                    ctx.font = `${this.size}px 'Ma Shan Zheng'`;
+                    ctx.fillStyle = `rgba(0, 243, 255, ${this.opacity})`; 
+                    ctx.fillText(this.char, this.x, this.y);
+                }
+            }
+
+            for(let i=0; i<40; i++) {
+                runes.push(new Rune());
+            }
+
+            function drawFormation(cx, cy, r, angle, color, lineWidth) {
+                ctx.save();
+                ctx.translate(cx, cy);
+                ctx.rotate(angle);
+                ctx.strokeStyle = color;
+                ctx.lineWidth = lineWidth;
+                
+                ctx.beginPath();
+                ctx.arc(0, 0, r, 0, Math.PI*2);
+                ctx.stroke();
+
+                ctx.beginPath();
+                const step = (Math.PI*2)/4;
+                for(let i=0; i<=4; i++) {
+                    let x = r * Math.cos(step*i);
+                    let y = r * Math.sin(step*i);
+                    if(i===0) ctx.moveTo(x,y);
+                    else ctx.lineTo(x,y);
+                }
+                ctx.stroke();
+
+                ctx.beginPath();
+                const step3 = (Math.PI*2)/3;
+                for(let i=0; i<=3; i++) {
+                    let x = (r*0.7) * Math.cos(step3*i);
+                    let y = (r*0.7) * Math.sin(step3*i);
+                    if(i===0) ctx.moveTo(x,y);
+                    else ctx.lineTo(x,y);
+                }
+                ctx.stroke();
+
+                ctx.restore();
+            }
+
+            function animate() {
+                ctx.fillStyle = 'rgba(2, 4, 10, 0.2)';
+                ctx.fillRect(0, 0, w, h);
+
+                rotation += 0.002;
+
+                runes.forEach(r => {
+                    r.update();
+                    r.draw();
+                });
+
+                drawFormation(w/2, h/2, 300, rotation, 'rgba(255, 215, 0, 0.15)', 2);
+                drawFormation(w/2, h/2, 220, -rotation * 1.5, 'rgba(0, 243, 255, 0.15)', 1);
+                drawFormation(w/2, h/2, 450, rotation * 0.5, 'rgba(255, 255, 255, 0.05)', 1);
+
+                requestAnimationFrame(animate);
+            }
+
+            animate();
+
+            // ==========================================
+            // 表單與儀表板核心邏輯
+            // ==========================================
+            const formView = document.getElementById('form-view');
+            const dashboardView = document.getElementById('dashboard-view');
+            const dashboardContainer = document.getElementById('dashboardContainer');
+            const totalCountDisplay = document.getElementById('totalCount');
+            const submitBtn = document.getElementById('submitBtn');
+            const form = document.getElementById('signupForm');
+            
+            // Helper function to extract text content from option data attributes
+            function getMapFromSelect(selectId) {
+                const map = {};
+                document.querySelectorAll(`#${selectId} option:not([value=""])`).forEach(opt => {
+                    map[opt.value] = opt.dataset.label || opt.textContent;
+                });
+                return map;
+            }
+
+            // 獲取所有下拉選單的中文映射
+            const jobTitleMap = getMapFromSelect('job_title');
+            const foodTypeMap = getMapFromSelect('food');
+            const transportMap = getMapFromSelect('transport');
+
+
+            /**
+             * 切換顯示的頁面
+             * @param {string} viewName - 要顯示的視圖 ID (e.g., 'form-view', 'dashboard-view')
+             */
+            function switchView(viewName) {
+                const views = document.querySelectorAll('.view');
+                views.forEach(view => view.classList.remove('active-view'));
+
+                const targetView = document.getElementById(viewName);
+                if (targetView) {
+                    targetView.classList.add('active-view');
+                }
+
+                const tabs = document.querySelectorAll('.tab-btn');
+                tabs.forEach(tab => tab.classList.remove('active'));
+                document.querySelector(`[data-view="${viewName}"]`).classList.add('active');
+
+                // 如果切換到儀表板，則開始載入資料
+                if (viewName === 'dashboard-view') {
+                    fetchEnrollmentData();
+                }
+            }
+
+            // 綁定導航按鈕事件
+            document.querySelectorAll('.tab-btn').forEach(btn => {
+                btn.addEventListener('click', function() {
+                    switchView(this.dataset.view);
+                });
+            });
+
+            // 模擬數據 (如果 Apps Script 失敗時使用)
+            const MOCK_DATA = [
+                { job_title: 'doctor', food: 'general', transport: 'car' },
+                { job_title: 'nurse', food: 'vegetarian', transport: 'train' },
+                { job_title: 'admin', food: 'general', transport: 'walk' },
+                { job_title: 'doctor', food: 'none', transport: 'car' },
+                { job_title: 'medic', food: 'general', transport: 'bus' },
+                { job_title: 'nurse', food: 'vegetarian', transport: 'car' },
+                { job_title: 'admin', food: 'general', transport: 'motorcycle' },
+                { job_title: 'other', food: 'none', transport: 'walk' },
+                { job_title: 'doctor', food: 'general', transport: 'car' },
+                { job_title: 'nurse', food: 'vegan', transport: 'train' },
+            ];
+
+            /**
+             * 從 Apps Script 服務端獲取報名資料 (包含重試邏輯及模擬數據 fallback)
+             */
+            async function fetchEnrollmentData() {
+                dashboardContainer.innerHTML = `<div class="loading-message">正在從天書寶卷中匯聚靈氣...</div>`;
+                totalCountDisplay.innerHTML = `載入中... <span>總參與人數 (已結丹)</span>`;
+
+                const maxRetries = 3;
+                let lastError = null;
+                let successfulFetch = false;
+                let finalData = [];
+
+                for (let i = 0; i < maxRetries; i++) {
+                    try {
+                        const response = await fetch(`${SCRIPT_URL}?action=getData&cachebuster=${Date.now()}`, {
+                            method: 'GET',
+                            mode: 'cors' 
+                        });
+                        
+                        if (!response.ok) {
+                            throw new Error(`HTTP Error Status: ${response.status} ${response.statusText}`);
+                        }
+
+                        const data = await response.json(); 
+                        
+                        if (data.error) {
+                            throw new Error(data.error);
+                        }
+                        
+                        finalData = data.data;
+                        successfulFetch = true;
+                        break; // 成功，跳出迴圈
+
+                    } catch (error) {
+                        lastError = error;
+                        console.warn(`Attempt ${i + 1} failed (Will use mock data if all fail):`, error.message);
+                        if (i < maxRetries - 1) {
+                            const delay = Math.pow(2, i) * 1000 + Math.random() * 500; 
+                            await new Promise(resolve => setTimeout(resolve, delay));
+                        }
+                    }
+                }
+
+                if (!successfulFetch) {
+                    // 如果所有嘗試都失敗，使用模擬數據
+                    finalData = MOCK_DATA;
+                    console.error('API 連線失敗，已切換至模擬數據。');
+                    
+                    // 顯示失敗訊息，但同時渲染模擬數據
+                    dashboardContainer.innerHTML = `<div class="loading-message" style="color:#ff6347; margin-bottom: 20px;">
+                        <p>靈氣匯聚失敗！(將顯示模擬數據)</p>
+                        <p>錯誤: ${lastError ? lastError.message.substring(0, 50) : '無法連接伺服器'}...</p>
+                    </div>`;
+
+                    renderDashboard(finalData, true);
+
+                } else {
+                    // 成功獲取 API 數據
+                    renderDashboard(finalData, false);
+                }
+            }
+
+            /**
+             * 處理資料並渲染儀表板 UI
+             * @param {Array<Object>} records - 報名資料陣列
+             * @param {boolean} isMock - 是否為模擬數據
+             */
+            function renderDashboard(records, isMock) {
+                const total = records.length;
+                totalCountDisplay.innerHTML = `${total} <span>總參與人數 (已結丹) ${isMock ? ' (模擬)' : ''}</span>`;
+                
+                // 輔助函式：根據 key 統計次數
+                const getStats = (key) => records.reduce((acc, record) => {
+                    const value = record[key] || 'N/A';
+                    acc[value] = (acc[value] || 0) + 1;
+                    return acc;
+                }, {});
+
+                // 1. 職位統計
+                const jobTitleStats = getStats('job_title');
+                
+                // 2. 餐食統計
+                const foodTypeStats = getStats('food');
+                
+                // 3. 交通方式統計
+                const transportStats = getStats('transport');
+
+
+                // 輔助函式：生成統計列表 HTML
+                function generateStatHTML(stats, map, title) {
+                    return `
+                        <div class="stat-card">
+                            <div class="stat-title">✦ ${title} ✦</div>
+                            <div>
+                                ${Object.entries(stats).map(([key, count]) => `
+                                    <div class="stat-item">
+                                        <span class="stat-label">${map[key] || key}</span>
+                                        <span class="stat-count">${count}</span>
+                                    </div>
+                                `).join('')}
+                            </div>
+                        </div>
+                    `;
+                }
+
+                // 生成 UI HTML
+                dashboardContainer.innerHTML = `
+                    ${isMock ? `<div class="loading-message" style="color:#ff6347; grid-column: 1 / -1;">
+                        <p>API 連線失敗，以下數據為模擬結果。</p>
+                    </div>` : ''}
+                    
+                    ${generateStatHTML(jobTitleStats, jobTitleMap, '修練職位分佈')}
+                    ${generateStatHTML(foodTypeStats, foodTypeMap, '靈食類型統計')}
+                    ${generateStatHTML(transportStats, transportMap, '代步法器統計')}
+                `;
+                
+                // 確保 mock error message 不會被覆蓋
+                if (!isMock) {
+                    dashboardContainer.querySelector('.loading-message')?.remove();
+                }
+            }
+
+
+            // ==========================================
+            // 表單送出邏輯 (保持 Apps Script POST 方式)
+            // ==========================================
+            submitBtn.addEventListener('click', function() {
+                // 檢查必填欄位
+                if (!document.getElementById('name').value || 
+                    !document.getElementById('email').value || 
+                    !document.getElementById('job_title').value ||
+                    !document.getElementById('transport').value ||
+                    !document.getElementById('food').value) { 
+                    
+                    // 使用 custom modal 替代 alert
+                    showModal('請填寫完整', '道友留步！請填妥所有必填的修煉資訊（姓名、傳音符、職位、法器與靈食）。', '#ff6347');
+                    return;
+                }
+                
+                // 變更按鈕狀態
+                const originalText = submitBtn.textContent;
+                submitBtn.textContent = "傳送法旨中...";
+                submitBtn.disabled = true;
+
+                // 收集資料
+                const formData = {
+                    name: document.getElementById('name').value,
+                    email: document.getElementById('email').value,
+                    job_title: document.getElementById('job_title').value,
+                    transport: document.getElementById('transport').value,
+                    food: document.getElementById('food').value,
+                    question: document.getElementById('question').value
+                };
+
+                // 使用 fetch 發送資料
+                fetch(SCRIPT_URL, {
+                    method: 'POST',
+                    mode: 'no-cors', 
+                    headers: {
+                        'Content-Type': 'text/plain' 
+                    },
+                    body: JSON.stringify(formData)
+                })
+                .then(() => {
+                    showModal('報名成功', '您的法旨已傳送至宗門大殿，請靜候佳音。', var_gold_primary);
+                    form.reset(); // 清空表單
+                })
+                .catch(error => {
+                    console.error('Error:', error);
+                    showModal('傳送失敗', `靈力擾動，請檢查網路或稍後再試。詳細錯誤：${error.message.substring(0, 50)}...`, '#ff6347');
+                })
+                .finally(() => {
+                    submitBtn.textContent = originalText;
+                    submitBtn.disabled = false;
+                });
+            });
+
+            // Custom Modal 函式 (取代 alert/confirm)
+            function showModal(title, message, color) {
+                const modal = document.createElement('div');
+                modal.style.cssText = `
+                    position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+                    background: rgba(0,0,0,0.8); z-index: 1000; display: flex;
+                    justify-content: center; align-items: center;
+                `;
+                modal.innerHTML = `
+                    <div style="background:var(--ink-black); border: 2px solid ${color}; padding: 30px; border-radius: 8px; text-align: center; max-width: 300px; box-shadow: 0 0 20px ${color}55;">
+                        <h3 style="color:${color}; font-family:'Ma Shan Zheng', cursive; font-size: 1.8rem; margin-bottom: 10px;">${title}</h3>
+                        <p style="color:#ccc; margin-bottom: 20px; line-height: 1.5;">${message}</p>
+                        <button onclick="document.body.removeChild(this.parentNode.parentNode)" style="padding: 10px 20px; background:var(--gold-dim); color:white; border:none; border-radius:4px; cursor:pointer;">知悉</button>
+                    </div>
+                `;
+                document.body.appendChild(modal);
+            }
+
+        })();
+    </script>
+</body>
+</html>
